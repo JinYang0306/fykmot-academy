@@ -156,7 +156,9 @@ declare
   cost integer;
   amount integer;
   won boolean;
-  v_clue text;\n  v_correct boolean;\n  v_challenge public.treasure_challenges;
+  v_clue text;
+  v_correct boolean;
+  v_challenge public.treasure_challenges;
 begin
   select * into g from public.treasure_games where id=p_game_id for update;
   if not found or g.host_id<>auth.uid() then raise exception 'Host permission required'; end if;
@@ -191,7 +193,8 @@ begin
     update public.treasure_tiles set explored=true where id=tile.id;
     update public.treasure_teams set ap=ap-2 where id=t.id;
     insert into public.treasure_logs(game_id,team_id,action,details) values(p_game_id,t.id,'explore',jsonb_build_object('x',t.pos_x,'y',t.pos_y,'found',tile.treasure_type is not null and not tile.treasure_found));
-    select * into v_challenge from public.treasure_challenges where treasure_type=tile.treasure_type;\n    return jsonb_build_object('ok',true,'found',tile.treasure_type is not null and not tile.treasure_found,'type',tile.treasure_type,'title',v_challenge.title,'body',v_challenge.body,'value',tile.treasure_value);
+    select * into v_challenge from public.treasure_challenges where treasure_type=tile.treasure_type;
+    return jsonb_build_object('ok',true,'found',tile.treasure_type is not null and not tile.treasure_found,'type',tile.treasure_type,'title',v_challenge.title,'body',v_challenge.body,'value',tile.treasure_value);
   elsif p_action='resolve_treasure' then
     if t.ap<1 then raise exception 'Dig costs 1 AP'; end if;
     select * into tile from public.treasure_tiles where game_id=p_game_id and x=t.pos_x and y=t.pos_y for update;

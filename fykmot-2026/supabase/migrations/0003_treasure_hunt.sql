@@ -196,7 +196,13 @@ begin
     if t.ap<1 then raise exception 'Dig costs 1 AP'; end if;
     select * into tile from public.treasure_tiles where game_id=p_game_id and x=t.pos_x and y=t.pos_y for update;
     if not tile.explored or tile.treasure_type is null or tile.treasure_found then raise exception 'No available treasure here'; end if;
-    if coalesce((p_payload->>'correct')::boolean,false) then
+    select * into v_challenge from public.treasure_challenges where treasure_type=tile.treasure_type;
+    if coalesce((p_payload->>'manual')::boolean,false) then
+      v_correct := coalesce((p_payload->>'manual_correct')::boolean,false);
+    else
+      v_correct := lower(trim(coalesce(p_payload->>'answer',''))) = lower(trim(v_challenge.answer));
+    end if;
+    if v_correct then
       update public.treasure_tiles set treasure_found=true where id=tile.id;
       update public.treasure_teams set ap=ap-1,gold=gold+tile.treasure_value where id=t.id;
     else

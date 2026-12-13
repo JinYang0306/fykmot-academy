@@ -126,3 +126,42 @@ src/                         React application and Supabase client
 supabase/migrations/          Initial schema + long-term platform migration
 .env.example                 Browser-safe environment variable template
 ```
+
+
+## Treasure Hunt — The Four Kingdoms
+
+The Academy includes a Host-led, sequential 4-team treasure strategy game.
+
+### Rules in v1
+
+- 9 × 9 grid, 4 kingdoms, 10 rounds.
+- Teams start with 100 Gold and receive 5 Action Points (AP) at the beginning of each round.
+- Turn order is Red → Blue → Green → Yellow.
+- Move to an orthogonally adjacent tile (1 AP; mountains and rivers cost 2 AP).
+- Explore the current tile (2 AP); dig a discovered chest (1 AP) and solve its maths challenge.
+- Buy a clue (10 Gold + 1 AP), place a trap (30 Gold + 2 AP), or attack an adjacent rival (10 Gold + 2 AP).
+- Host controls all actions and answer adjudication. Maths answers support automatic checking or manual Host judgement.
+- Student/public status RPC returns only round, team names, Gold and scores. It does not return coordinates, tile terrain, exploration state, traps, treasure positions or answer keys.
+
+### Supabase setup
+
+After applying migrations 0001 and 0002, run:
+
+```text
+supabase/migrations/0003_treasure_hunt.sql
+```
+
+The migration creates the Treasure Hunt schema and Host-only RPC actions. It does not modify the existing room, buzzer, question bank, camp or resource tables.
+
+### Use
+
+1. Sign in as an authenticated Host (the app's existing anonymous session is sufficient for creating a practice game).
+2. Open **Treasure Hunt** from the Academy navigation.
+3. Create a game and share its six-digit code.
+4. Switch to Student and enter the code to view the public expedition status. Student views do not expose map locations.
+5. Host starts the game and advances turns sequentially. The Host map is private.
+6. For a live multi-device event, configure Supabase environment variables and apply all three migrations.
+
+### Current scope and rehearsal notes
+
+The first release implements the core map, sequential turns, movement, exploration, treasure challenges, clues, traps, attacks, turn/round progression and public score status. Alliance negotiation, trade, random event cards, custom map editor, hidden missions, and student team-specific private views are planned follow-ups. Run a four-browser rehearsal and review RLS/RPC policies before a high-stakes event. Local preview is single-browser only and is not multiplayer persistence.

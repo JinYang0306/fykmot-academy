@@ -10,7 +10,35 @@ const [tab,S_tab]=useState('home'),[role,S_role]=useState<'host'|'student'>('hos
 const [camps,S_camps]=useState<Camp[]>([]),[resources,S_resources]=useState<Resource[]>([]),[isAdmin,S_isAdmin]=useState(false),[campYear,S_campYear]=useState(String(new Date().getFullYear())),[campTitle,S_campTitle]=useState(''),[campDescription,S_campDescription]=useState(''),[resourceTitle,S_resourceTitle]=useState(''),[resourceUrl,S_resourceUrl]=useState(''),[resourceType,S_resourceType]=useState('notes'),[resourceCamp,S_resourceCamp]=useState(''),[activeCampId,S_activeCampId]=useState(''),[adminEmail,S_adminEmail]=useState(''),[platformLoading,S_platformLoading]=useState(false),[currentUserId,S_currentUserId]=useState('');
 const demo=!configured,ids=selected.length?selected:questions.map(q=>q.id),q=questions.find(x=>x.id===ids[idx])||questions[0];const say=(s:string)=>{S_toast(s);window.setTimeout(()=>S_toast(''),2500)};
 useEffect(()=>{if(!running)return;const t=window.setInterval(()=>S_seconds(x=>{if(x<=1){S_running(false);return 0}return x-1}),1000);return()=>clearInterval(t)},[running]);
-useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(async({data})=>{let session=data.session;if(!session){const result=await supabase.auth.signInAnonymously();session=result.data.session;}if(session){S_currentUserId(session.user.id);const {data:qs}=await supabase.from('questions').select('*').order('created_at',{ascending:false});if(qs?.length)S_questions(old=>[...qs,...old.filter(x=>String(x.id).startsWith('demo-'))]);}})},[]);
+useEffect(()=>{
+  const client = supabase;
+  if (!client) return;
+
+  client.auth.getSession().then(async({data})=>{
+    let session = data.session;
+
+    if (!session) {
+      const result = await client.auth.signInAnonymously();
+      session = result.data.session;
+    }
+
+    if (session) {
+      S_currentUserId(session.user.id);
+
+      const {data:qs} = await client
+        .from('questions')
+        .select('*')
+        .order('created_at',{ascending:false});
+
+      if (qs?.length) {
+        S_questions(old=>[
+          ...qs,
+          ...old.filter(x=>String(x.id).startsWith('demo-'))
+        ]);
+      }
+    }
+  });
+},[]);
 useEffect(()=>{if(!supabase)return;let alive=true;async function loadPlatform(){S_platformLoading(true);const [c,r,a,u]=await Promise.all([supabase!.from('camps').select('*').order('year',{ascending:false}),supabase!.from('resources').select('*').order('sort_order').order('created_at',{ascending:false}),supabase!.rpc('is_platform_admin'),supabase!.auth.getUser()]);if(!alive)return;S_currentUserId(u.data.user?.id||'');if(c.data)S_camps(c.data as Camp[]);if(r.data)S_resources(r.data as Resource[]);S_isAdmin(Boolean(a.data));S_platformLoading(false)}loadPlatform();const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{void loadPlatform()});return()=>{alive=false;subscription.unsubscribe()}},[configured]);
 useEffect(()=>{if(!supabase||!room)return;const c=supabase.channel('room-'+room.id).on('postgres_changes',{event:'*',schema:'public',table:'room_players',filter:`room_id=eq.${room.id}`},()=>refresh()).on('postgres_changes',{event:'*',schema:'public',table:'room_teams',filter:`room_id=eq.${room.id}`},()=>refresh()).on('postgres_changes',{event:'*',schema:'public',table:'rooms',filter:`id=eq.${room.id}`},payload=>{const r=payload.new as Room;S_room(r);if(r.status==='live')S_tab('game')}).on('postgres_changes',{event:'*',schema:'public',table:'game_state',filter:`room_id=eq.${room.id}`},p=>{const v=p.new as any;if(v.current_question_index!==undefined)S_idx(v.current_question_index);if(v.seconds_remaining!==undefined)S_seconds(v.seconds_remaining);if(v.answer_revealed!==undefined)S_revealed(v.answer_revealed);if(v.buzz_winner_id!==undefined)S_winner(v.buzz_winner_id)}).subscribe(s=>S_online(s==='SUBSCRIBED'));return()=>{supabase.removeChannel(c)}},[room?.id]);
 async function refresh(roomId?:string){const id=roomId||room?.id;if(!supabase||!id)return;const [p,t]=await Promise.all([supabase.from('room_players').select('*').eq('room_id',id),supabase.from('room_teams').select('*').eq('room_id',id)]);if(p.data)S_players(p.data);if(t.data)S_teams(t.data)}

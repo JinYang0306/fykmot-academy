@@ -45,7 +45,64 @@ useEffect(()=>{
 
   let alive = true;
 
-  async function loadPlatform() {
+async function createRoom() {
+  const client = supabase;
+  S_busy(true);
+
+  try {
+    if (!client) {
+      const r = {
+        id: 'local-demo',
+        room_code: String(Math.floor(100000 + Math.random() * 900000)),
+        status: 'waiting',
+        host_id: 'host',
+        game_mode: mode
+      };
+
+      S_room(r);
+      S_teams(defaults.map((x, i) => ({
+        id: 'team-' + i,
+        name: x[0],
+        emoji: x[1],
+        color: x[2],
+        score: 0
+      })));
+      S_players([]);
+      S_player({
+        id: 'host',
+        display_name: 'Host',
+        team_id: null,
+        is_host: true
+      });
+      say('Local demo room created.');
+    } else {
+      const { data, error } = await client.rpc('create_room', {
+        p_game_mode: mode,
+        p_camp_id: activeCampId || null
+      });
+
+      if (error) throw error;
+
+      S_room(data);
+      S_player({
+        id: (await client.auth.getUser()).data.user!.id,
+        display_name: 'Host',
+        team_id: null,
+        is_host: true
+      });
+
+      await refresh(data.id);
+      say('Room created.');
+    }
+
+    S_tab('lobby');
+  } catch (e: any) {
+    say(e.message || 'Create room failed');
+  } finally {
+    S_busy(false);
+  }
+}
+{
     S_platformLoading(true);
 
     const [c,r,a,u] = await Promise.all([

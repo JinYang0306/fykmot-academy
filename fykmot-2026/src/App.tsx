@@ -90,7 +90,63 @@ async function refresh(roomId?: string) {
   if (p.data) S_players(p.data);
   if (t.data) S_teams(t.data);
 }
-async function createRoom(){S_busy(true);try{if(!supabase){const r={id:'local-demo',room_code:String(Math.floor(100000+Math.random()*900000)),status:'waiting',host_id:'host',game_mode:mode};S_room(r);S_teams(defaults.map((x,i)=>({id:'team-'+i,name:x[0],emoji:x[1],color:x[2],score:0})));S_players([]);S_player({id:'host',display_name:'Host',team_id:null,is_host:true});say('Local demo room created.')}else{const {data,error}=await supabase.rpc('create_room',{p_game_mode:mode,p_camp_id:activeCampId||null});if(error)throw error;S_room(data);S_player({id:(await supabase.auth.getUser()).data.user!.id,display_name:'Host',team_id:null,is_host:true});await refresh(data.id);say('Room created.')}S_tab('lobby')}catch(e:any){say(e.message||'Create room failed')}finally{S_busy(false)}}
+async function createRoom() {
+  const client = supabase;
+  S_busy(true);
+
+  try {
+    if (!client) {
+      const r = {
+        id: 'local-demo',
+        room_code: String(Math.floor(100000 + Math.random() * 900000)),
+        status: 'waiting',
+        host_id: 'host',
+        game_mode: mode
+      };
+
+      S_room(r);
+      S_teams(defaults.map((x, i) => ({
+        id: 'team-' + i,
+        name: x[0],
+        emoji: x[1],
+        color: x[2],
+        score: 0
+      })));
+      S_players([]);
+      S_player({
+        id: 'host',
+        display_name: 'Host',
+        team_id: null,
+        is_host: true
+      });
+      say('Local demo room created.');
+    } else {
+      const { data, error } = await client.rpc('create_room', {
+        p_game_mode: mode,
+        p_camp_id: activeCampId || null
+      });
+
+      if (error) throw error;
+
+      S_room(data);
+      S_player({
+        id: (await client.auth.getUser()).data.user!.id,
+        display_name: 'Host',
+        team_id: null,
+        is_host: true
+      });
+
+      await refresh(data.id);
+      say('Room created.');
+    }
+
+    S_tab('lobby');
+  } catch (e: any) {
+    say(e.message || 'Create room failed');
+  } finally {
+    S_busy(false);
+  }
+}
 async function joinRoom(){if(!code.trim()||!nickname.trim())return say('Enter Room Code and nickname.');S_busy(true);try{if(!supabase){if(!room||code!==room.room_code)return say('In local preview, join the room created in this browser.');const team=teams.find(t=>t.id===teamChoice)||teams[players.length%4];const p={id:crypto.randomUUID(),display_name:nickname,team_id:team?.id||null,is_host:false};S_players(v=>[...v,p]);S_player(p);S_tab('lobby');say('Joined demo room.')}else{const {data,error}=await supabase.rpc('join_room',{p_room_code:code.trim(),p_display_name:nickname.trim(),p_team_id:teamChoice==='auto'?null:teamChoice});if(error)throw error;S_player(data);const {data:r,error:re}=await supabase.from('rooms').select('*').eq('room_code',code.trim()).single();if(re)throw re;S_room(r);S_mode(r.game_mode);await refresh(r.id);S_tab('lobby');say('Joined room.')}}catch(e:any){say(e.message||'Join failed')}finally{S_busy(false)}}
 async function action(a:string){if(!room)return;try{if(supabase&&!demo){const {error}=await supabase.rpc('host_game_action',{p_room_id:room.id,p_action:a,p_payload:{}});if(error)throw error}else{if(a==='start'){S_room({...room,status:'live'});S_idx(0);S_seconds(q.time_limit);S_revealed(false);S_winner(null);S_tab('game')}if(a==='next'){S_idx(x=>Math.min(x+1,ids.length-1));S_seconds(q.time_limit);S_revealed(false);S_winner(null);S_running(false)}if(a==='reveal')S_revealed(true);if(a==='end')S_room({...room,status:'ended'})}say('Updated.')}catch(e:any){say(e.message||'Action failed')}}
 async function buzz(teamId:string){if(winner)return;try{if(supabase&&!demo){const {data,error}=await supabase.rpc('submit_buzz',{p_room_id:room!.id});if(error)throw error;S_winner(data)}else S_winner(teamId)}catch(e:any){say(e.message||'Buzz failed')}}

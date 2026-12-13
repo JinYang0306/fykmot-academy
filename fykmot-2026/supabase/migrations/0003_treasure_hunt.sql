@@ -267,3 +267,13 @@ $$;
 grant execute on function public.create_treasure_game() to authenticated;
 grant execute on function public.host_treasure_action(uuid,uuid,text,jsonb) to authenticated;
 grant execute on function public.get_treasure_public_state(text) to anon,authenticated;
+
+-- Explicitly remove PostgreSQL's default PUBLIC execution on privileged RPCs.
+revoke all on function public.is_treasure_host(uuid) from public, anon;
+revoke all on function public.create_treasure_game() from public, anon;
+revoke all on function public.host_treasure_action(uuid,uuid,text,jsonb) from public, anon;
+revoke all on function public.get_treasure_public_state(text) from public;
+grant execute on function public.is_treasure_host(uuid) to authenticated;
+grant execute on function public.create_treasure_game() to authenticated;
+grant execute on function public.host_treasure_action(uuid,uuid,text,jsonb) to authenticated;
+grant execute on function public.get_treasure_public_state(text) to anon,authenticated;

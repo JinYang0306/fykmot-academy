@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {supabase,configured} from './lib';
-import {Compass,Map as MapIcon,Coins,Shield,Pickaxe,Footprints,Search,Flag,EyeOff,RefreshCw,Play,LockKeyhole,Swords,ScrollText,Trophy,Users,Info} from 'lucide-react';
+import {Compass,Map as MapIcon,Coins,Shield,Pickaxe,Footprints,Search,Flag,EyeOff,RefreshCw,Play,LockKeyhole,Swords,ScrollText,Trophy,Users,Info,ClipboardCopy} from 'lucide-react';
 import './treasure-hunt.css';
 
 type Team={id:string;team_order:number;team_key:string;name:string;emoji:string;color:string;gold:number;ap:number;score:number;pos_x:number;pos_y:number};
@@ -29,7 +29,7 @@ export default function TreasureHunt({role='host'}:{role?:'host'|'student'}){
  const ordered=useMemo(()=>[...teams].sort((a,b)=>a.team_order-b.team_order),[teams]);
  const currentTile=activeTeam?tiles.find(t=>t.x===activeTeam.pos_x&&t.y===activeTeam.pos_y):null;
  return <div className="th-wrap">
-  <div className="th-banner"><div><div className="th-kicker">FYKMOT ACADEMY · STRATEGY GAME</div><h2>🏴‍☠️ Treasure Hunt</h2><p>The Four Kingdoms · Find the treasure. Outsmart the rivals.</p></div><div className="th-round">{game?'ROUND '+game.current_round+'/10':'9 × 9 GRID'}<b>{game?.status?.toUpperCase()||'READY'}</b></div></div>
+  <div className="th-banner"><div><div className="th-kicker">FYKMOT ACADEMY · STRATEGY GAME</div><h2>🏴‍☠️ Treasure Hunt</h2><p>The Four Kingdoms · Find the treasure. Outsmart the rivals.</p></div><div className="th-head-right">{game&&!student&&<button className="th-code" onClick={()=>navigator.clipboard?.writeText(game.room_code).then(()=>say('Room code copied.'))}>ROOM CODE <b>{game.room_code}</b><ClipboardCopy size={13}/></button>}<div className="th-round">{game?'ROUND '+game.current_round+'/10':'9 × 9 GRID'}<b>{game?.status?.toUpperCase()||'READY'}</b></div></div></div>
   {notice&&<div className="th-notice">{notice}</div>}
   {demo&&<div className="th-preview"><Info size={16}/> Preview mode: this browser only. Apply migration 0003 and configure Supabase for saved multiplayer games.</div>}
   {!game&&!student&&<section className="th-card th-start"><div className="th-big-icon">🗺️</div><h3>Begin a new expedition</h3><p>Create a shared 9 × 9 world with four kingdoms, 20 hidden treasure chests and ten rounds of strategy.</p><button className="th-primary" disabled={busy} onClick={createGame}><Play size={16}/> {busy?'Creating…':'Create Treasure Hunt'}</button></section>}

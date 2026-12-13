@@ -55,6 +55,23 @@ create index if not exists treasure_teams_game_idx on public.treasure_teams(game
 create index if not exists treasure_tiles_game_idx on public.treasure_tiles(game_id,x,y);
 create index if not exists treasure_logs_game_idx on public.treasure_logs(game_id,created_at desc);
 
+-- Challenge answers stay server-side; student/public clients never receive this table.
+create table if not exists public.treasure_challenges (
+  treasure_type text primary key check (treasure_type in ('bronze','silver','gold','legendary')),
+  title text not null,
+  body text not null,
+  answer text not null,
+  value integer not null
+);
+insert into public.treasure_challenges(treasure_type,title,body,answer,value) values
+ ('bronze','Bronze Challenge','Evaluate 3² + 4².','25',20),
+ ('silver','Silver Challenge','How many positive divisors does 36 have?','9',40),
+ ('gold','Gold Challenge','How many ways can you choose 2 students from 6 students?','15',70),
+ ('legendary','Legendary Challenge','Find the remainder when 2¹⁰ is divided by 7.','2',120)
+on conflict(treasure_type) do update set title=excluded.title,body=excluded.body,answer=excluded.answer,value=excluded.value;
+alter table public.treasure_challenges enable row level security;
+revoke all on public.treasure_challenges from anon,authenticated;
+
 create or replace function public.is_treasure_host(p_game_id uuid)
 returns boolean language sql stable security definer set search_path=public as $$
   select exists(select 1 from public.treasure_games where id=p_game_id and host_id=auth.uid());
@@ -139,7 +156,7 @@ declare
   cost integer;
   amount integer;
   won boolean;
-  v_clue text;
+  v_clue text;\n  v_correct boolean;\n  v_challenge public.treasure_challenges;
 begin
   select * into g from public.treasure_games where id=p_game_id for update;
   if not found or g.host_id<>auth.uid() then raise exception 'Host permission required'; end if;
@@ -174,7 +191,7 @@ begin
     update public.treasure_tiles set explored=true where id=tile.id;
     update public.treasure_teams set ap=ap-2 where id=t.id;
     insert into public.treasure_logs(game_id,team_id,action,details) values(p_game_id,t.id,'explore',jsonb_build_object('x',t.pos_x,'y',t.pos_y,'found',tile.treasure_type is not null and not tile.treasure_found));
-    return jsonb_build_object('ok',true,'found',tile.treasure_type is not null and not tile.treasure_found,'type',tile.treasure_type,'value',tile.treasure_value);
+    select * into v_challenge from public.treasure_challenges where treasure_type=tile.treasure_type;\n    return jsonb_build_object('ok',true,'found',tile.treasure_type is not null and not tile.treasure_found,'type',tile.treasure_type,'title',v_challenge.title,'body',v_challenge.body,'value',tile.treasure_value);
   elsif p_action='resolve_treasure' then
     if t.ap<1 then raise exception 'Dig costs 1 AP'; end if;
     select * into tile from public.treasure_tiles where game_id=p_game_id and x=t.pos_x and y=t.pos_y for update;
@@ -185,8 +202,8 @@ begin
     else
       update public.treasure_teams set ap=ap-1 where id=t.id;
     end if;
-    insert into public.treasure_logs(game_id,team_id,action,details) values(p_game_id,t.id,'treasure_attempt',jsonb_build_object('correct',coalesce((p_payload->>'correct')::boolean,false),'value',tile.treasure_value));
-    return jsonb_build_object('ok',true,'correct',coalesce((p_payload->>'correct')::boolean,false),'value',case when coalesce((p_payload->>'correct')::boolean,false) then tile.treasure_value else 0 end);
+    insert into public.treasure_logs(game_id,team_id,action,details) values(p_game_id,t.id,'treasure_attempt',jsonb_build_object('correct',v_correct,'value',tile.treasure_value));
+    return jsonb_build_object('ok',true,'correct',v_correct,'value',case when v_correct then tile.treasure_value else 0 end);
   elsif p_action='buy_clue' then
     if t.ap<1 or t.gold<10 then raise exception 'Clue costs 1 AP and 10 Gold'; end if;
     update public.treasure_teams set ap=ap-1,gold=gold-10 where id=t.id;
